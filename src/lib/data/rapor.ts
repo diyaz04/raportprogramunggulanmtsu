@@ -10,7 +10,7 @@ import {
   type BahasaProgram,
   type JenisProgram,
 } from "@/lib/data/program";
-import { getPrestasiProgram, getKehadiranProgram, getRisetProyekProgram, TAHAP_RISET_LABEL, type TahapRiset } from "@/lib/data/modul-khusus";
+import { getPrestasiProgram, getRisetProyekProgram, TAHAP_RISET_LABEL, type TahapRiset } from "@/lib/data/modul-khusus";
 import { getHafalanSiswa, getSemuaSuratPerJuz, hitungRekapHafalan } from "@/lib/data/tahfidz";
 import { buatIndeksPeriode, hitungNilaiAkhirStandar, hitungNilaiAkhirTahfidz } from "@/lib/rapor/hitung";
 
@@ -46,7 +46,6 @@ export type RaporData = {
   catatan_auto: string | null;
   catatan_auto_terjemahan: string | null;
   prestasi: { nama_lomba: string; tingkat: string; peringkat: string | null; tanggal: string | null }[];
-  kehadiran: { hadir: number; sakit: number; izin: number; alpa: number } | null;
   penanda_tangan: { nama: string; nip: string | null; label_jabatan: string; urutan: number }[];
   tahfidz?: {
     hafalan: { juz: number; surat_no: number; nama_latin: string; nama_arab: string; ayat_awal: number; ayat_akhir: number; nilai: number | null; tanggal: string | null; baru: boolean }[];
@@ -93,12 +92,11 @@ export async function rakitDataRapor(pesertaProgramId: string): Promise<RaporDat
 
   const siswaTingkat = (kelasSiswa as unknown as { kelas: { nama: string; tingkat: number } | null } | null)?.kelas?.tingkat ?? null;
 
-  const [indikatorDenganTemplate, skala, pengaturan, prestasiSemua, kehadiranSemua, penandaTangan] = await Promise.all([
+  const [indikatorDenganTemplate, skala, pengaturan, prestasiSemua, penandaTangan] = await Promise.all([
     getIndikatorDenganTemplate(ppLengkap.program_id, peserta.periode_id),
     getSkalaPredikatGlobal(),
     getPengaturan(),
     getPrestasiProgram(ppLengkap.program_id),
-    getKehadiranProgram(ppLengkap.program_id, peserta.periode_id),
     getPenandaTangan(ppLengkap.program_id, peserta.periode_id),
   ]);
 
@@ -194,7 +192,6 @@ export async function rakitDataRapor(pesertaProgramId: string): Promise<RaporDat
   }
 
   const prestasiSiswa = prestasiSemua.filter((p) => p.siswa_id === peserta.siswa.id);
-  const kehadiranSaya = kehadiranSemua.find((k) => k.peserta.id === pesertaProgramId)?.kehadiran ?? null;
 
   return {
     siswa: peserta.siswa,
@@ -217,7 +214,6 @@ export async function rakitDataRapor(pesertaProgramId: string): Promise<RaporDat
     catatan_auto: narasi.teks,
     catatan_auto_terjemahan: narasi.terjemahan,
     prestasi: prestasiSiswa.map((p) => ({ nama_lomba: p.nama_lomba, tingkat: p.tingkat, peringkat: p.peringkat, tanggal: p.tanggal })),
-    kehadiran: kehadiranSaya ? { hadir: kehadiranSaya.hadir, sakit: kehadiranSaya.sakit, izin: kehadiranSaya.izin, alpa: kehadiranSaya.alpa } : null,
     penanda_tangan: penandaTangan.map((p) => ({ nama: p.guru.nama, nip: p.guru.nip, label_jabatan: p.label_jabatan, urutan: p.urutan })),
     tahfidz: tahfidzData,
     riset: risetData,

@@ -102,15 +102,6 @@ export function RaporA4({
           </div>
         ) : null}
 
-        {data.kehadiran ? (
-          <div className="grid gap-1">
-            <p className="font-semibold">Ketidakhadiran</p>
-            <p className="text-[0.9em]">
-              Sakit {data.kehadiran.sakit} hari · Izin {data.kehadiran.izin} hari · Alpa {data.kehadiran.alpa} hari
-            </p>
-          </div>
-        ) : null}
-
         <div className="grid gap-1">
           <p className="font-semibold">Catatan Guru Program</p>
           <div className="min-h-16 rounded border border-black p-2 text-[0.9em]" dir={rtlUtama ? "rtl" : undefined}>

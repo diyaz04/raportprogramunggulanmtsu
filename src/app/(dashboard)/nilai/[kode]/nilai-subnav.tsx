@@ -9,7 +9,6 @@ export function NilaiSubnav({ kode, tampilkanPrestasi }: { kode: string; tampilk
   const base = `/nilai/${kode}`;
   const items = [
     { href: base, label: "Nilai" },
-    { href: `${base}/kehadiran`, label: "Kehadiran" },
     ...(tampilkanPrestasi ? [{ href: `${base}/prestasi`, label: "Prestasi" }] : []),
     { href: `/program/${kode}/indikator`, label: "Atur Indikator" },
     { href: `/program/${kode}/template`, label: "Template Deskripsi" },
