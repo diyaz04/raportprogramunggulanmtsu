@@ -9,6 +9,7 @@ import { requireRole } from "@/lib/auth";
 import { getPengaturan, getPeriodeList, labelPeriode } from "@/lib/data/master";
 import { LogoUploader } from "./logo-uploader";
 import { PengaturanForm } from "./pengaturan-form";
+import { RefreshKopRaporDialog } from "./refresh-kop-rapor-dialog";
 import { ResetPeriodeDialog } from "./reset-periode-dialog";
 import { ResetSemuaDataDialog } from "./reset-semua-data-dialog";
 
@@ -80,6 +81,26 @@ async function Isi() {
           </Card>
         </div>
       </div>
+
+      <Card className="shadow-none">
+        <CardHeader>
+          <CardTitle>Sinkronkan Rapor Terkunci</CardTitle>
+          <CardDescription>
+            Mengubah nama madrasah, alamat, kepala madrasah, logo, watermark, atau tanggal rapor di atas TIDAK otomatis
+            mengubah rapor yang sudah terkunci/diterbitkan (snapshot-nya dibekukan saat dikunci). Pakai tombol ini
+            kalau mau menyamakan kop surat rapor yang sudah terkunci dengan pengaturan terbaru.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {daftarPeriode.length > 0 ? (
+            <RefreshKopRaporDialog
+              daftarPeriode={daftarPeriode.map((p) => ({ id: p.id, label: labelPeriode(p) + (p.aktif ? " (aktif)" : "") }))}
+            />
+          ) : (
+            <p className="text-xs text-muted-foreground italic">Belum ada periode.</p>
+          )}
+        </CardContent>
+      </Card>
 
       <Card className="border-destructive/30 shadow-none">
         <CardHeader>

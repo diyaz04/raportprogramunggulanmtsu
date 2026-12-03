@@ -75,6 +75,31 @@ export async function resetDataPeriode(periodeId: string, _prev: ActionState, fo
   );
 }
 
+/**
+ * Khusus admin: buat rapor yang SUDAH TERKUNCI di 1 periode (lintas program), refresh bagian
+ * "kop surat"-nya saja di snapshot (nama madrasah, alamat, kepala madrasah, logo, watermark,
+ * tanggal rapor) supaya ikut Pengaturan/Periode terbaru. Nilai akhir, predikat, indikator, dan
+ * catatan narasi siswa TIDAK disentuh sama sekali.
+ */
+export async function refreshKopRaporTerkunci(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireRole("admin");
+
+  const periodeId = String(formData.get("periode_id") ?? "").trim();
+  if (!periodeId) return gagal("Pilih periode dulu.");
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("refresh_kop_rapor_periode", { p_periode_id: periodeId });
+  if (error) return gagal(pesanError(error));
+
+  const jumlah = (data as { rapor_diperbarui: number } | null)?.rapor_diperbarui ?? 0;
+  revalidatePath("/", "layout");
+  return sukses(
+    jumlah > 0
+      ? `${jumlah} rapor terkunci diperbarui ke kop surat & tanggal rapor terbaru.`
+      : "Tidak ada rapor terkunci di periode ini yang perlu diperbarui.",
+  );
+}
+
 export async function simpanLogo(slot: "kiri" | "kanan", url: string): Promise<ActionState> {
   await requireRole("admin");
 
