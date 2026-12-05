@@ -7,7 +7,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { requireRole } from "@/lib/auth";
 import { getSkalaPredikatGlobal } from "@/lib/data/indikator";
 import { getPeriodeList } from "@/lib/data/master";
-import { getPesertaProgram, getProgramByKode } from "@/lib/data/program";
+import { filterBarisIzin, type IzinAksesGuru } from "@/lib/data/filter-izin";
+import { getIzinAksesGuru, getPesertaProgram, getProgramByKode } from "@/lib/data/program";
 import { getRaporSatu, rakitDataRapor } from "@/lib/data/rapor";
 import { TombolCetak } from "../tombol-cetak";
 
@@ -32,7 +33,7 @@ async function Isi({
   params: PageProps<"/cetak/[kode]">["params"];
   searchParams: PageProps<"/cetak/[kode]">["searchParams"];
 }) {
-  await requireRole("admin", "koordinator", "guru", "kepala");
+  const user = await requireRole("admin", "koordinator", "guru", "kepala");
   const { kode } = await params;
   const { periode: periodeParam, kelas: kelasParam } = await searchParams;
 
@@ -46,7 +47,16 @@ async function Isi({
     daftarPeriode[0];
   if (!dipilih) notFound();
 
-  let peserta = await getPesertaProgram(program.id, dipilih.id);
+  // RLS mengizinkan semua pengguna aktif membaca nilai/rapor, jadi pembatasan guru wajib di sini:
+  // guru hanya boleh mencetak rapor peserta di program/kelompok/kelas yang ditugaskan kepadanya.
+  // Tanpa penugasan sama sekali → perlakukan seperti program tidak ada.
+  const izinAkses: IzinAksesGuru =
+    user.role === "guru"
+      ? await getIzinAksesGuru(program.id, dipilih.id, user.id)
+      : { semua: true, kelompokIds: [], kelasIds: [] };
+  if (!izinAkses.semua && izinAkses.kelompokIds.length === 0 && izinAkses.kelasIds.length === 0) notFound();
+
+  let peserta = filterBarisIzin(await getPesertaProgram(program.id, dipilih.id), izinAkses);
   const kelasFilter = Array.isArray(kelasParam) ? kelasParam[0] : kelasParam;
   if (kelasFilter) peserta = peserta.filter((p) => p.kelas_nama === kelasFilter);
 
