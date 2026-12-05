@@ -1,5 +1,6 @@
 import "server-only";
 import ExcelJS from "exceljs";
+import { petaTerbatas } from "@/lib/async";
 import { getIndikatorProgram } from "@/lib/data/indikator";
 import { getPengaturan, getPeriodeList, labelPeriode } from "@/lib/data/master";
 import { getKehadiranProgram } from "@/lib/data/modul-khusus";
@@ -14,19 +15,6 @@ const WARNA_DI_BAWAH_KKTP = "FFFCE7F3"; // merah muda pastel
 // buat leger sekolah penuh — batasi berapa banyak yang jalan BERSAMAAN biar nggak nge-flood
 // koneksi Supabase, tapi tetap jauh lebih cepat daripada 1-per-1 sekuensial.
 const BATAS_KONKUREN = 8;
-
-async function petaTerbatas<T, R>(items: T[], batas: number, fn: (item: T, index: number) => Promise<R>): Promise<R[]> {
-  const hasil: R[] = new Array(items.length);
-  let berikut = 0;
-  async function pekerja() {
-    while (berikut < items.length) {
-      const i = berikut++;
-      hasil[i] = await fn(items[i], i);
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(batas, items.length) }, pekerja));
-  return hasil;
-}
 
 type HasilPeserta = { data: RaporData; status: StatusRapor } | null;
 

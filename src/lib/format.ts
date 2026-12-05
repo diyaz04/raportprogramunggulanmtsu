@@ -13,6 +13,10 @@ export function formatTanggal(iso: string | null | undefined): string {
 
 export const TINGKAT_ROMAWI: Record<number, string> = { 7: "VII", 8: "VIII", 9: "IX" };
 
+/** 7 -> "Kelas VII"; null (siswa belum dimasukkan ke kelas pada periode itu) -> "Belum masuk kelas". */
+export const labelTingkat = (tingkat: number | null) =>
+  tingkat == null ? "Belum masuk kelas" : `Kelas ${TINGKAT_ROMAWI[tingkat] ?? tingkat}`;
+
 /**
  * "10 menit lalu", dst. HANYA dipanggil setelah data-fetch lain (mis. createClient()) di komponen
  * yang sama — itu sudah memicu connection(), jadi subtree-nya sudah dinamis dan new Date() di sini aman

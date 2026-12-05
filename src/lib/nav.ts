@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   School,
   Settings,
+  Trophy,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
@@ -46,6 +47,7 @@ export const NAV: NavGroup[] = [
     label: "Rapor",
     items: [
       { title: "Rapor", href: "/rapor", icon: FileText, roles: SEMUA, ready: true },
+      { title: "3 Besar", href: "/peringkat", icon: Trophy, roles: SEMUA, ready: true },
       { title: "Leger Excel", href: "/leger", icon: FileSpreadsheet, roles: ["admin", "koordinator"], ready: true },
     ],
   },
