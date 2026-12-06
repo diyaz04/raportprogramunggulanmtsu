@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { PredikatBadge } from "@/components/nilai/predikat-badge";
 import { Input } from "@/components/ui/input";
 import { hitungPredikat, type RentangPredikat } from "@/lib/deskripsi/engine";
 import { simpanNilai } from "./actions";
-import { useLaporNilai } from "./ringkasan-nilai";
+import { useAksiGrid } from "./ringkasan-nilai";
 
 const keAngka = (teks: string): number | null => {
   if (teks.trim() === "") return null;
@@ -29,7 +29,17 @@ export function NilaiCell({
   const [value, setValue] = useState(nilaiAwal != null ? String(nilaiAwal) : "");
   const [tersimpan, setTersimpan] = useState(nilaiAwal);
   const [pending, startTransition] = useTransition();
-  const lapor = useLaporNilai();
+  const aksi = useAksiGrid();
+
+  // Isi massal dari header kolom: nilai sudah tersimpan di server, sel cukup ikut menampilkan.
+  useEffect(
+    () =>
+      aksi?.dengar(pesertaProgramId, indikatorId, (n) => {
+        setValue(String(n));
+        setTersimpan(n);
+      }),
+    [aksi, pesertaProgramId, indikatorId],
+  );
 
   const angka = keAngka(value);
   const valid = angka !== null;
@@ -61,7 +71,7 @@ export function NilaiCell({
         onChange={(e) => {
           setValue(e.target.value);
           // Jumlah/rata-rata/rangking ikut berubah seketika, sebelum nilainya tersimpan.
-          lapor?.(pesertaProgramId, indikatorId, keAngka(e.target.value));
+          aksi?.lapor(pesertaProgramId, indikatorId, keAngka(e.target.value));
         }}
         onBlur={simpan}
         onKeyDown={(e) => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { formatAngka, hitungRangking, ringkasBaris, type Rangking, type RingkasanBaris } from "@/lib/nilai-ringkasan";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +15,19 @@ import { cn } from "@/lib/utils";
 type Lapor = (pesertaId: string, indikatorId: string, nilai: number | null) => void;
 type DataRingkasan = RingkasanBaris & { rangking: Rangking | null };
 
-const LaporContext = createContext<Lapor | null>(null);
+/** Aksi grid (referensinya stabil, jadi pemakainya tidak ikut render ulang tiap ketikan). */
+export type AksiGrid = {
+  /** NilaiCell melapor angka yang sedang diketik. */
+  lapor: Lapor;
+  /** NilaiCell mendaftar supaya bisa diisi dari luar (isi massal). Mengembalikan fungsi berhenti-dengar. */
+  dengar: (pesertaId: string, indikatorId: string, terima: (nilai: number) => void) => () => void;
+  /** Setelah isi massal tersimpan: perbarui sel-sel terkait + ringkasan. */
+  aturMassal: (indikatorId: string, pesertaIds: string[], nilai: number) => void;
+  /** Nilai terkini di grid (termasuk yang sedang diketik). */
+  bacaNilai: (pesertaId: string, indikatorId: string) => number | null;
+};
+
+const LaporContext = createContext<AksiGrid | null>(null);
 const RingkasanContext = createContext<Map<string, DataRingkasan> | null>(null);
 
 export type BarisRingkasan = {
@@ -36,12 +48,43 @@ export function RingkasanNilaiProvider({
   children: ReactNode;
 }) {
   const [nilai, setNilai] = useState(nilaiAwal);
+  // Cermin state untuk dibaca dari event handler tanpa membuat fungsi aksi berubah-ubah.
+  const nilaiRef = useRef(nilai);
+  useEffect(() => {
+    nilaiRef.current = nilai;
+  }, [nilai]);
+  const pendengar = useRef(new Map<string, Set<(n: number) => void>>());
 
   const lapor = useCallback<Lapor>((pesertaId, indikatorId, n) => {
     setNilai((prev) =>
       prev[pesertaId]?.[indikatorId] === n ? prev : { ...prev, [pesertaId]: { ...prev[pesertaId], [indikatorId]: n } },
     );
   }, []);
+
+  const aksi = useMemo<AksiGrid>(
+    () => ({
+      lapor,
+      dengar: (pesertaId, indikatorId, terima) => {
+        const kunci = `${pesertaId}:${indikatorId}`;
+        const set = pendengar.current.get(kunci) ?? new Set();
+        set.add(terima);
+        pendengar.current.set(kunci, set);
+        return () => {
+          set.delete(terima);
+        };
+      },
+      aturMassal: (indikatorId, pesertaIds, n) => {
+        setNilai((prev) => {
+          const next = { ...prev };
+          for (const id of pesertaIds) next[id] = { ...next[id], [indikatorId]: n };
+          return next;
+        });
+        for (const id of pesertaIds) pendengar.current.get(`${id}:${indikatorId}`)?.forEach((terima) => terima(n));
+      },
+      bacaNilai: (pesertaId, indikatorId) => nilaiRef.current[pesertaId]?.[indikatorId] ?? null,
+    }),
+    [lapor],
+  );
 
   const ringkasan = useMemo(() => {
     const perBaris = baris.map((b) => ({ b, r: ringkasBaris(nilai[b.id] ?? {}, b.kolom) }));
@@ -52,14 +95,14 @@ export function RingkasanNilaiProvider({
   }, [baris, nilai]);
 
   return (
-    <LaporContext value={lapor}>
+    <LaporContext value={aksi}>
       <RingkasanContext value={ringkasan}>{children}</RingkasanContext>
     </LaporContext>
   );
 }
 
-/** Dipakai NilaiCell. null kalau sel dipakai di luar grid (tidak ada ringkasan). */
-export function useLaporNilai(): Lapor | null {
+/** Dipakai NilaiCell & IsiMassal. null kalau dipakai di luar grid. */
+export function useAksiGrid(): AksiGrid | null {
   return useContext(LaporContext);
 }
 

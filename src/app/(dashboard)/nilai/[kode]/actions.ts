@@ -38,6 +38,81 @@ export async function simpanNilai(
   return sukses();
 }
 
+// ===== Isi massal: satu nilai untuk banyak peserta sekaligus =====
+
+export type ModeIsiMassal = "kosong" | "timpa";
+export type HasilIsiMassal = { ok?: boolean; error?: string; message?: string; diisi?: string[] };
+
+/**
+ * Isi satu indikator dengan nilai yang sama untuk banyak peserta (mis. satu angkatan).
+ * - "kosong": hanya peserta yang belum punya nilai di indikator ini (dicek ke database).
+ * - "timpa": semua peserta yang diminta, nilai lama ditimpa.
+ * Peserta di luar penugasan guru, di luar program/periode ini, atau yang indikatornya khusus
+ * tingkat lain dilewati diam-diam. RLS tetap jadi penjaga terakhir.
+ */
+export async function isiNilaiMassal(
+  programId: string,
+  periodeId: string,
+  indikatorId: string,
+  pesertaIds: string[],
+  nilaiMentah: number,
+  mode: ModeIsiMassal,
+): Promise<HasilIsiMassal> {
+  const user = await getCurrentUser();
+  if (!["admin", "koordinator", "guru"].includes(user.role)) return { error: "Anda tidak punya akses untuk mengisi nilai." };
+  if (mode !== "kosong" && mode !== "timpa") return { error: "Mode tidak valid" };
+
+  const parsed = nilaiSchema.safeParse(nilaiMentah);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const nilai = parsed.data;
+
+  const [indikatorSemua, izinAkses, semuaPeserta] = await Promise.all([
+    getIndikatorProgram(programId, periodeId),
+    user.role === "guru"
+      ? getIzinAksesGuru(programId, periodeId, user.id)
+      : Promise.resolve({ semua: true, kelompokIds: [], kelasIds: [] }),
+    getPesertaProgram(programId, periodeId),
+  ]);
+
+  const indikator = indikatorSemua.find((i) => i.id === indikatorId && i.aktif);
+  if (!indikator) return { error: "Indikator tidak ditemukan atau tidak aktif." };
+
+  const diminta = new Set(pesertaIds);
+  let target = filterBarisIzin(semuaPeserta, izinAkses)
+    .filter((p) => diminta.has(p.id))
+    .filter((p) => indikator.tingkat === null || p.kelas_tingkat === null || indikator.tingkat === p.kelas_tingkat)
+    .map((p) => p.id);
+  if (target.length === 0) return { error: "Tidak ada peserta yang bisa diisi." };
+
+  const supabase = await createClient();
+
+  if (mode === "kosong") {
+    const sudahAda = new Set<string>();
+    for (let i = 0; i < target.length; i += CHUNK) {
+      const { data, error } = await supabase
+        .from("nilai")
+        .select("peserta_program_id")
+        .eq("indikator_id", indikatorId)
+        .in("peserta_program_id", target.slice(i, i + CHUNK));
+      if (error) return { error: pesanError(error) };
+      for (const r of data ?? []) sudahAda.add(r.peserta_program_id);
+    }
+    target = target.filter((id) => !sudahAda.has(id));
+    if (target.length === 0) return { ok: true, message: "Semua peserta sudah punya nilai, tidak ada yang diisi.", diisi: [] };
+  }
+
+  for (let i = 0; i < target.length; i += CHUNK) {
+    const { error } = await supabase.from("nilai").upsert(
+      target.slice(i, i + CHUNK).map((id) => ({ peserta_program_id: id, indikator_id: indikatorId, nilai })),
+      { onConflict: "peserta_program_id,indikator_id" },
+    );
+    if (error) return { error: pesanError(error) };
+  }
+
+  revalidatePath("/nilai", "layout");
+  return { ok: true, message: `Nilai ${nilai} diisi ke ${target.length} peserta untuk ${indikator.nama}.`, diisi: target };
+}
+
 // ===== Import Excel =====
 const CHUNK = 500;
 

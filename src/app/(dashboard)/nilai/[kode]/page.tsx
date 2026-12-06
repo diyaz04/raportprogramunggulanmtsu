@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
+import { labelTingkat } from "@/lib/format";
 import { getSkalaPredikatGlobal } from "@/lib/data/indikator";
 import { getPeriodeList, labelPeriode } from "@/lib/data/master";
 import { filterBarisIzin, getGridNilai } from "@/lib/data/nilai";
@@ -16,6 +17,7 @@ import { getIzinAksesGuru, getProgramByKode } from "@/lib/data/program";
 import { cn } from "cn";
 import { DeskripsiSheet } from "./deskripsi-sheet";
 import { ImportNilaiDialog } from "./import-nilai-dialog";
+import { IsiMassal } from "./isi-massal";
 import { NilaiCell } from "./nilai-cell";
 import { NilaiSubnav } from "./nilai-subnav";
 import { RingkasanNilaiProvider, SelJumlah, SelRangking, SelRataRata } from "./ringkasan-nilai";
@@ -90,6 +92,7 @@ async function Isi({
     tingkat: b.kelas_tingkat,
     kolom: kolomBerlaku(b.kelas_tingkat).map((k) => ({ id: k.id, bobot: k.bobot })),
   }));
+  const cakupanTampil = tingkatAngka ? labelTingkat(tingkatAngka) : "semua tingkat";
   const nilaiAwal = Object.fromEntries(
     baris.map((b) => [b.id, Object.fromEntries(kolom.map((k) => [k.id, b.nilai[k.id]?.nilai ?? null]))]),
   );
@@ -109,7 +112,7 @@ async function Isi({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Input Nilai — {program.nama}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Nilai tersimpan otomatis saat pindah ke sel lain atau tekan Enter. Jumlah, rata-rata, dan rangking dihitung langsung saat mengetik.
+            Nilai tersimpan otomatis saat pindah ke sel lain atau tekan Enter. Jumlah, rata-rata, dan rangking dihitung langsung saat mengetik. Nilai yang sama untuk banyak siswa bisa diisi lewat kotak “Isi semua” di atas tiap kolom.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -208,6 +211,16 @@ async function Isi({
                       </span>
                     ) : null}
                   </div>
+                  <IsiMassal
+                    programId={program.id}
+                    periodeId={dipilih.id}
+                    indikatorId={k.id}
+                    indikatorNama={k.nama}
+                    pesertaIds={baris
+                      .filter((b) => k.tingkat === null || b.kelas_tingkat === null || k.tingkat === b.kelas_tingkat)
+                      .map((b) => b.id)}
+                    cakupan={cakupanTampil}
+                  />
                 </TableHead>
               ))}
               <TableHead className="border-l bg-muted/40 text-right" title="Total nilai yang sudah terisi">Jumlah</TableHead>
