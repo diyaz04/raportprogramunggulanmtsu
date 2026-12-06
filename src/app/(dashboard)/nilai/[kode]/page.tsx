@@ -18,6 +18,7 @@ import { DeskripsiSheet } from "./deskripsi-sheet";
 import { ImportNilaiDialog } from "./import-nilai-dialog";
 import { NilaiCell } from "./nilai-cell";
 import { NilaiSubnav } from "./nilai-subnav";
+import { RingkasanNilaiProvider, SelJumlah, SelRangking, SelRataRata } from "./ringkasan-nilai";
 
 export default function GridNilaiPage(props: PageProps<"/nilai/[kode]">) {
   return (
@@ -81,6 +82,18 @@ async function Isi({
 
   const baris = filterBarisIzin(semuaBaris, izinAkses);
 
+  // Indikator yang berlaku per peserta (indikator khusus tingkat lain tidak dihitung).
+  const kolomBerlaku = (tingkatSiswa: number | null) =>
+    kolom.filter((k) => k.tingkat === null || tingkatSiswa === null || k.tingkat === tingkatSiswa);
+  const barisRingkasan = baris.map((b) => ({
+    id: b.id,
+    tingkat: b.kelas_tingkat,
+    kolom: kolomBerlaku(b.kelas_tingkat).map((k) => ({ id: k.id, bobot: k.bobot })),
+  }));
+  const nilaiAwal = Object.fromEntries(
+    baris.map((b) => [b.id, Object.fromEntries(kolom.map((k) => [k.id, b.nilai[k.id]?.nilai ?? null]))]),
+  );
+
   const tabsTingkat = [
     { label: "Semua Tingkat", value: "" },
     { label: "Kelas VII", value: "7" },
@@ -96,7 +109,7 @@ async function Isi({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Input Nilai — {program.nama}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Nilai tersimpan otomatis saat pindah ke sel lain atau tekan Enter.
+            Nilai tersimpan otomatis saat pindah ke sel lain atau tekan Enter. Jumlah, rata-rata, dan rangking dihitung langsung saat mengetik.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -177,6 +190,7 @@ async function Isi({
           description="Daftarkan peserta dulu di menu Peserta (Program & Peserta)."
         />
       ) : (
+        <RingkasanNilaiProvider baris={barisRingkasan} nilaiAwal={nilaiAwal}>
         <Table containerClassName="max-h-[calc(100vh-14rem)] min-h-[360px] overflow-auto rounded-xl border">
           <TableHeader className="sticky top-0 z-20 bg-background shadow-[0_1px_0_0_var(--color-border)] [&_th]:sticky [&_th]:top-0 [&_th]:bg-background">
             <TableRow>
@@ -196,6 +210,9 @@ async function Isi({
                   </div>
                 </TableHead>
               ))}
+              <TableHead className="border-l bg-muted/40 text-right" title="Total nilai yang sudah terisi">Jumlah</TableHead>
+              <TableHead className="bg-muted/40 text-right" title="Rata-rata berbobot, sama dengan rumus nilai akhir rapor">Rata-rata</TableHead>
+              <TableHead className="border-r bg-muted/40" title="Peringkat per angkatan di antara peserta yang tampil dan nilainya lengkap">Rangking</TableHead>
               <TableHead className="w-10">Deskripsi</TableHead>
             </TableRow>
           </TableHeader>
@@ -231,13 +248,22 @@ async function Isi({
                     </TableCell>
                   );
                 })}
+                <TableCell className="border-l bg-muted/20 text-right">
+                  <SelJumlah pesertaId={b.id} />
+                </TableCell>
+                <TableCell className="bg-muted/20 text-right">
+                  <SelRataRata pesertaId={b.id} />
+                </TableCell>
+                <TableCell className="border-r bg-muted/20">
+                  <SelRangking pesertaId={b.id} />
+                </TableCell>
                 <TableCell>
                   <DeskripsiSheet
                     siswaNama={b.siswa.nama}
                     siswaJk={b.siswa.jk}
                     bahasaUtama={program.bahasa_utama}
                     tampilkanTerjemahan={program.tampilkan_terjemahan}
-                    kolom={kolom.filter((k) => k.tingkat === null || b.kelas_tingkat === null || k.tingkat === b.kelas_tingkat)}
+                    kolom={kolomBerlaku(b.kelas_tingkat)}
                     nilaiSiswa={b.nilai}
                     skala={skala}
                   />
@@ -246,6 +272,7 @@ async function Isi({
             ))}
           </TableBody>
         </Table>
+        </RingkasanNilaiProvider>
       )}
     </>
   );

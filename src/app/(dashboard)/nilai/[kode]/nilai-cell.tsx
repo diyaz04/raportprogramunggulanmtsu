@@ -6,6 +6,13 @@ import { PredikatBadge } from "@/components/nilai/predikat-badge";
 import { Input } from "@/components/ui/input";
 import { hitungPredikat, type RentangPredikat } from "@/lib/deskripsi/engine";
 import { simpanNilai } from "./actions";
+import { useLaporNilai } from "./ringkasan-nilai";
+
+const keAngka = (teks: string): number | null => {
+  if (teks.trim() === "") return null;
+  const n = Number(teks);
+  return Number.isInteger(n) && n >= 0 && n <= 100 ? n : null;
+};
 
 /** Satu sel nilai: autosave saat blur/Enter, badge predikat berubah warna langsung saat diketik. */
 export function NilaiCell({
@@ -22,13 +29,14 @@ export function NilaiCell({
   const [value, setValue] = useState(nilaiAwal != null ? String(nilaiAwal) : "");
   const [tersimpan, setTersimpan] = useState(nilaiAwal);
   const [pending, startTransition] = useTransition();
+  const lapor = useLaporNilai();
 
-  const angka = value.trim() === "" ? null : Number(value);
-  const valid = angka !== null && Number.isInteger(angka) && angka >= 0 && angka <= 100;
-  const predikat = valid ? hitungPredikat(angka, skala) : null;
+  const angka = keAngka(value);
+  const valid = angka !== null;
+  const predikat = angka !== null ? hitungPredikat(angka, skala) : null;
 
   function simpan() {
-    if (!valid || angka === tersimpan) return;
+    if (angka === null || angka === tersimpan) return;
     const formData = new FormData();
     formData.set("nilai", String(angka));
     startTransition(async () => {
@@ -50,7 +58,11 @@ export function NilaiCell({
         disabled={pending}
         aria-label="Nilai"
         aria-invalid={value !== "" && !valid}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={(e) => {
+          setValue(e.target.value);
+          // Jumlah/rata-rata/rangking ikut berubah seketika, sebelum nilainya tersimpan.
+          lapor?.(pesertaProgramId, indikatorId, keAngka(e.target.value));
+        }}
         onBlur={simpan}
         onKeyDown={(e) => {
           if (e.key === "Enter") e.currentTarget.blur();
