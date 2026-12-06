@@ -27,16 +27,16 @@ export function DaftarJuara({ juara }: { juara: BarisPeringkat[] }) {
               <Ikon className="size-4" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">
+              <p className="text-sm leading-snug font-medium break-words">
                 {b.nama}
                 {b.seri ? <span className="ml-1.5 text-xs font-normal text-muted-foreground">(seri)</span> : null}
               </p>
-              <p className="truncate text-xs text-muted-foreground">
+              <p className="mt-0.5 text-xs break-words text-muted-foreground">
                 Peringkat {b.peringkat} · {b.kelas ?? "tanpa kelas"}
                 {b.kelompok ? ` · ${b.kelompok}` : ""}
               </p>
             </div>
-            <div className="text-right">
+            <div className="shrink-0 text-right">
               <p className="text-base font-semibold tabular-nums">{b.nilaiAkhir}</p>
               {b.diputusPresisi ? (
                 <p className="text-[11px] text-muted-foreground tabular-nums" title="Nilai sebelum pembulatan, dipakai memutus nilai akhir yang sama">
@@ -53,28 +53,34 @@ export function DaftarJuara({ juara }: { juara: BarisPeringkat[] }) {
   );
 }
 
-/** Tiga kolom angkatan (VII, VIII, IX) di layar lebar, bertumpuk di HP. */
+/**
+ * Tiga kolom angkatan (VII, VIII, IX) berdampingan kalau kartunya cukup lebar, bertumpuk kalau sempit.
+ * Jumlah kolom mengikuti lebar KARTU (container query), bukan lebar layar. minmax(0,1fr) + min-w-0
+ * membuat kolom boleh menyempit, jadi nama panjang membungkus dan tidak menimpa kolom sebelah.
+ */
 export function PeringkatPerAngkatan({ perTingkat }: { perTingkat: PeringkatTingkat[] }) {
   return (
-    <div className="grid gap-5 lg:grid-cols-3">
-      {perTingkat.map((t) => (
-        <section key={t.tingkat ?? "tanpa"} className="grid content-start gap-2">
-          <div className="flex items-baseline justify-between gap-2">
-            <h3 className="text-sm font-semibold">{labelTingkat(t.tingkat)}</h3>
-            <span className="text-xs text-muted-foreground">
-              {t.jumlahPeserta} peserta
-              {t.belumLengkap > 0 ? ` · ${t.belumLengkap} belum lengkap` : ""}
-            </span>
-          </div>
-          {t.juara.length === 0 ? (
-            <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
-              Belum ada peserta dengan nilai lengkap.
-            </p>
-          ) : (
-            <DaftarJuara juara={t.juara} />
-          )}
-        </section>
-      ))}
+    <div className="@container">
+      <div className="grid gap-5 @3xl:grid-cols-[repeat(3,minmax(0,1fr))]">
+        {perTingkat.map((t) => (
+          <section key={t.tingkat ?? "tanpa"} className="grid min-w-0 content-start gap-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+              <h3 className="text-sm font-semibold">{labelTingkat(t.tingkat)}</h3>
+              <span className="text-xs text-muted-foreground">
+                {t.jumlahPeserta} peserta
+                {t.belumLengkap > 0 ? ` · ${t.belumLengkap} belum lengkap` : ""}
+              </span>
+            </div>
+            {t.juara.length === 0 ? (
+              <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
+                Belum ada peserta dengan nilai lengkap.
+              </p>
+            ) : (
+              <DaftarJuara juara={t.juara} />
+            )}
+          </section>
+        ))}
+      </div>
     </div>
   );
 }
